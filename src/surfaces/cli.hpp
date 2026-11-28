@@ -7,7 +7,7 @@
 
 namespace singlet::surfaces {
 
-inline constexpr const char* SINGLET_VERSION = "0.1.0";
+inline constexpr const char* SINGLET_VERSION = "0.2.0";
 
 /// Parsed top-level CLI options extracted from argv.
 struct CliOptions {

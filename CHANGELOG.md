@@ -4,6 +4,8 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-29
+
 ### Added
 
 - `singlet install <github-url>`: install one skill or every skill in a GitHub repo, folder, or `SKILL.md` link into `~/.agents/skills`, with `--on` to wire them right away.
@@ -32,5 +34,6 @@ First public release.
 - `--home` and `SINGLET_HOME` to run against a sandbox home folder.
 - Prebuilt binaries for macOS (`arm64`, `x86_64`) and Linux (`x86_64`, `arm64`) on each GitHub release, with `SHA256SUMS`.
 
-[Unreleased]: https://github.com/witseko/singlet/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/witseko/singlet/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/witseko/singlet/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/witseko/singlet/releases/tag/v0.1.0
