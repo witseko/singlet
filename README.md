@@ -11,7 +11,7 @@ Manage coding agent skills from one place. Store each skill once, toggle it per 
 
 Each agent (Claude Code, Codex, Cursor, OpenCode, and others) reads skills from its own folder. With several agents or accounts, the same skill ends up copied in many places, and the copies drift apart.
 
-`singlet` keeps one real copy of each skill in `~/.agents/skills` and puts symlinks where the agents look. Edit a skill once, and every agent sees the change. Turn each skill on or off per agent from a desktop UI, a terminal UI, the CLI, or an MCP server.
+`singlet` keeps one real copy of each skill in `~/.agents/skills`. Codex, OpenCode, Cursor, Windsurf, and ZCode read that folder directly; for agents that don't (Claude Code, Antigravity), `singlet` puts symlinks where they look. Edit a skill once, and every agent sees the change. Turn each skill on or off per agent from a desktop UI, a terminal UI, the CLI, or an MCP server.
 
 One native binary, no dependencies, macOS and Linux.
 

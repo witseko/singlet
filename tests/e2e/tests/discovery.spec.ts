@@ -20,7 +20,7 @@ function seedDiscoveryLayout(sandbox: Sandbox): void {
 
   sandbox.write('.claude-second/settings.json', '{"theme": "dark"}');
   sandbox.copyDir('.claude/skills/playwright-e2e', '.claude-second/skills/playwright-e2e');
-  sandbox.writeSkill('.codex/skills', 'drifted-skill', 'Drifted skill variant B', 'Line one shared.\nVersion B.\n');
+  sandbox.writeSkill('.claude-second/skills', 'drifted-skill', 'Drifted skill variant B', 'Line one shared.\nVersion B.\n');
 
   sandbox.writeSkill('.gemini/config/skills', 'gemini-helper', 'Gemini Antigravity helper skill');
   sandbox.writeSkill('.gemini/config/plugins/foo/skills', 'plugin-only', 'Read-only plugin skill');
@@ -33,6 +33,8 @@ function seedDiscoveryLayout(sandbox: Sandbox): void {
     `{\n  // line comment\n  /* block\n     comment */\n  "skills": { "paths": ["${extraPath}"] },\n  "skillPaths": ["${extraPath}"]\n}\n`,
   );
 
+  // Codex and ZCode read ~/.agents/skills themselves, so singlet never offers them as targets.
+  sandbox.writeSkill('.codex/skills', 'codex-skill', 'Codex native skill');
   sandbox.copyDir('.claude/skills/playwright-e2e', '.zcode/skills/playwright-e2e');
 
   sandbox.symlink(sandbox.path('non-existent-dir/ghost-skill'), '.claude/skills/broken-link');
@@ -55,12 +57,16 @@ test('scan discovers skills, accounts, duplicates, drift, broken links, and fron
 
   const allTargets = [...catalog.targets, ...(catalog.unconfiguredSiblings ?? [])];
   expect(allTargets.some((t) => `${t.id} ${t.skillsDir ?? ''}`.includes('claude-second'))).toBe(true);
+  for (const id of ['codex', 'opencode', 'zcode']) {
+    expect(allTargets.map((t) => t.id)).not.toContain(id);
+  }
 
   const slugs = catalog.skills.map((skill) => skill.slug);
-  for (const slug of ['playwright-e2e', 'code-review', 'drifted-skill', 'gemini-helper', 'opencode-skill', 'oc-jsonc-skill', 'deploy']) {
+  for (const slug of ['playwright-e2e', 'code-review', 'drifted-skill', 'gemini-helper', 'oc-jsonc-skill', 'deploy']) {
     expect(slugs).toContain(slug);
   }
   expect(JSON.stringify(catalog)).toContain('plugin-only');
+  expect(slugs).not.toContain('codex-skill');
 
   expect(JSON.stringify(catalog.duplicateGroups ?? [])).toContain('playwright-e2e');
   expect(JSON.stringify(catalog.driftedGroups ?? [])).toContain('drifted-skill');

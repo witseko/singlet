@@ -14,10 +14,10 @@ struct DiscoveredTargets {
     std::vector<std::filesystem::path> opencode_extra_roots;
 };
 
-/// Discovers default targets and multi-account siblings under home_dir and home_dir/.config:
-/// ~/.claude*, ~/.codex*, ~/.gemini* (+ config/plugins/*/skills), ~/.cursor*,
-/// ~/.config/opencode* (+ opencode.json / opencode.jsonc custom skill paths),
-/// ~/.zcode*, and ~/.codeium/windsurf*.
+/// Discovers default targets and multi-account siblings under home_dir:
+/// ~/.claude* and ~/.gemini* (+ config/plugins/*/skills). Agents that read ~/.agents/skills
+/// themselves (see adapter_reads_canonical_store) are never returned as targets, but
+/// ~/.config/opencode* custom skill paths are still collected as extra scan roots.
 [[nodiscard]] DiscoveredTargets discover_targets(const std::filesystem::path& home_dir);
 
 /// Merges persisted targets from singlet.lock.json with freshly discovered targets.
