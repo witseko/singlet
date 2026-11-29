@@ -367,6 +367,28 @@ ScanResult scan_filesystem(const ScanOptions& options) {
             result.broken_links);
     }
 
+    // 2b. Scan folders of agents that read the canonical store themselves, so old copies there
+    // can be consolidated. A folder already scanned as a configured target keeps that role.
+    for (const auto& reader : options.store_reader_targets) {
+        if (!scanned_containers.insert(reader.skills_dir.lexically_normal().string()).second) continue;
+        const size_t first_new = result.occurrences.size();
+        scan_skills_container(
+            reader.skills_dir,
+            options.canonical_root,
+            reader.id,
+            /*is_canonical_store=*/false,
+            /*is_plugin_store=*/false,
+            /*is_repo_local=*/false,
+            {},
+            meta_cache,
+            out_mu,
+            result.occurrences,
+            result.broken_links);
+        for (size_t i = first_new; i < result.occurrences.size(); ++i) {
+            result.occurrences[i].owner_reads_canonical_store = true;
+        }
+    }
+
     // 3. Scan read-only plugin skill directories (e.g., ~/.gemini/config/plugins/*/skills)
     for (const auto& plugin_root : options.plugin_skill_roots) {
         std::string plugin_name = "plugin";

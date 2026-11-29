@@ -689,6 +689,7 @@ CatalogSnapshot Engine::scan(const std::vector<fs::path>& extra_roots) {
     opts.home_dir = home_dir_;
     opts.canonical_root = canonical_skills_dir();
     opts.targets = snap.targets;
+    opts.store_reader_targets = discovered.store_reader_targets;
     opts.plugin_skill_roots = discovered.plugin_skill_roots;
     opts.extra_skill_roots = discovered.opencode_extra_roots;
     opts.repo_scan_roots = scan_roots;
@@ -1156,6 +1157,7 @@ ConsolidateResult Engine::consolidate(
         fs::path quarantine_dst;
         std::string target_id;
         bool is_repo_local = false;
+        bool link_back = true;
         uint64_t bytes = 0;
     };
 
@@ -1226,6 +1228,8 @@ ConsolidateResult Engine::consolidate(
             if (!target_hash.empty() && !e.tree_hash.empty() && e.tree_hash != target_hash) {
                 continue;
             }
+            // The owning agent already reads the canonical store, so a link back would duplicate the skill
+            const bool link_back = !e.owner_reads_canonical_store;
 
             if (!has_canonical) {
                 PendingOp op;
@@ -1235,6 +1239,7 @@ ConsolidateResult Engine::consolidate(
                 op.dest_canonical = can_dir;
                 op.target_id = e.target_id_or_repo;
                 op.is_repo_local = e.is_repo_local;
+                op.link_back = link_back;
                 op.bytes = e.total_bytes;
 
                 ConsolidateAction act;
@@ -1244,13 +1249,14 @@ ConsolidateResult Engine::consolidate(
                 act.dest_path = can_dir;
                 act.is_repo_local = e.is_repo_local;
                 act.target_id = e.target_id_or_repo;
-                act.reason = "Promote physical copy to canonical store and symlink back";
+                act.reason = link_back ? "Promote physical copy to canonical store and symlink back"
+                                       : "Move copy to canonical store; this agent reads it directly";
                 result.plan.actions.push_back(std::move(act));
 
                 ops.push_back(std::move(op));
                 has_canonical = true;
                 ++result.plan.skills_promoted;
-                ++result.plan.symlinks_created;
+                if (link_back) ++result.plan.symlinks_created;
             } else {
                 std::string qname = sanitize_filename_token(sk.slug) + "__" +
                                     sanitize_filename_token(e.target_id_or_repo) + "_" +
@@ -1265,6 +1271,7 @@ ConsolidateResult Engine::consolidate(
                 op.quarantine_dst = qdst;
                 op.target_id = e.target_id_or_repo;
                 op.is_repo_local = e.is_repo_local;
+                op.link_back = link_back;
                 op.bytes = e.total_bytes;
 
                 ConsolidateAction act;
@@ -1275,12 +1282,13 @@ ConsolidateResult Engine::consolidate(
                 act.quarantine_path = qdst;
                 act.is_repo_local = e.is_repo_local;
                 act.target_id = e.target_id_or_repo;
-                act.reason = "Move redundant copy to quarantine and symlink to canonical";
+                act.reason = link_back ? "Move redundant copy to quarantine and symlink to canonical"
+                                       : "Move redundant copy to quarantine; this agent reads the canonical store";
                 result.plan.actions.push_back(std::move(act));
 
                 ops.push_back(std::move(op));
                 ++result.plan.copies_quarantined;
-                ++result.plan.symlinks_created;
+                if (link_back) ++result.plan.symlinks_created;
                 result.plan.bytes_deduplicated += e.total_bytes;
             }
         }
@@ -1302,6 +1310,17 @@ ConsolidateResult Engine::consolidate(
     JsonValue manifest_entries = JsonValue::array();
     std::string ts = iso_timestamp_now();
 
+    // Writes the link back to the canonical copy when the op wants one; records the error otherwise.
+    auto link_back_or_fail = [&](const fs::path& link_path, const fs::path& canonical, bool wanted) {
+        if (!wanted) return true;
+        auto lres = write_atomic_symlink(link_path, canonical);
+        if (!lres.ok) {
+            result.ok = false;
+            result.error = lres.error;
+        }
+        return lres.ok;
+    };
+
     for (const auto& op : ops) {
         std::string err;
         if (op.kind == "promote") {
@@ -1310,18 +1329,13 @@ ConsolidateResult Engine::consolidate(
                 result.error = err;
                 break;
             }
-            auto lres = write_atomic_symlink(op.source, op.dest_canonical);
-            if (!lres.ok) {
-                result.ok = false;
-                result.error = lres.error;
-                break;
-            }
+            if (!link_back_or_fail(op.source, op.dest_canonical, op.link_back)) break;
             JsonValue entry = JsonValue::object();
             entry.set("action", "promoted");
             entry.set("slug", op.slug);
             entry.set("originalPath", op.source.string());
             entry.set("canonicalPath", op.dest_canonical.string());
-            entry.set("symlinkCreated", true);
+            entry.set("symlinkCreated", op.link_back);
             manifest_entries.push_back(std::move(entry));
         } else if (op.kind == "quarantine_and_link") {
             if (!move_directory_safe(op.source, op.quarantine_dst, err)) {
@@ -1329,19 +1343,14 @@ ConsolidateResult Engine::consolidate(
                 result.error = err;
                 break;
             }
-            auto lres = write_atomic_symlink(op.source, op.dest_canonical);
-            if (!lres.ok) {
-                result.ok = false;
-                result.error = lres.error;
-                break;
-            }
+            if (!link_back_or_fail(op.source, op.dest_canonical, op.link_back)) break;
             JsonValue entry = JsonValue::object();
             entry.set("action", "quarantined");
             entry.set("slug", op.slug);
             entry.set("originalPath", op.source.string());
             entry.set("quarantinePath", op.quarantine_dst.string());
             entry.set("canonicalPath", op.dest_canonical.string());
-            entry.set("symlinkCreated", true);
+            entry.set("symlinkCreated", op.link_back);
             manifest_entries.push_back(std::move(entry));
         }
     }

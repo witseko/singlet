@@ -71,18 +71,25 @@ In `singlet ui`, click **+ Install** to do the same: paste a URL, optionally pic
 
 ## Supported agents
 
-`singlet` discovers these folders in your home folder. Suffixed folders are separate accounts, for example `~/.claude-work` becomes target `claude-work`.
+`singlet` discovers these folders in your home folder and offers them as targets. Suffixed folders are separate accounts, for example `~/.claude-work` becomes target `claude-work`.
 
 | Agent | Folders | `--kind` |
 | :--- | :--- | :--- |
 | Claude Code | `~/.claude`, `~/.claude-*` | `claude-code` |
-| Codex | `~/.codex`, `~/.codex-*` | `codex` |
 | Gemini / Antigravity | `~/.gemini`, `~/.gemini-*` | `antigravity` |
-| Cursor | `~/.cursor`, `~/.cursor-*` | `cursor` |
-| ZCode | `~/.zcode`, `~/.zcode-*` | `zcode` |
-| OpenCode | `~/.config/opencode`, `~/.config/opencode-*` (also custom skill paths in `opencode.json`) | `opencode` |
-| Windsurf | `~/.codeium/windsurf*` | `windsurf` |
 | Any other folder | added with `singlet target add` | `custom-lenient`, `custom-strict` |
+
+These agents read `~/.agents/skills` themselves, so every skill in the store is already on for them. `singlet` does not offer their folders as targets, because a link there only makes a duplicate. You can still add one with `singlet target add`.
+
+`singlet` still scans these folders for skills you put there before. `dedup` moves those copies into `~/.agents/skills` and does not link them back, so each agent sees each skill once.
+
+| Agent | `--kind` |
+| :--- | :--- |
+| Codex | `codex` |
+| OpenCode (`singlet` still scans custom skill paths in `opencode.json`) | `opencode` |
+| Cursor | `cursor` |
+| Windsurf | `windsurf` |
+| ZCode | `zcode` |
 
 `singlet` also finds project skills in git repos (for example `<repo>/.claude/skills`) and keeps them in the repo.
 

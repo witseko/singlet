@@ -102,9 +102,9 @@ void test_discovery_duplicates_drift_and_safety() {
     write_file(home / ".claude/skills/git-release/SKILL.md", git_release_md);
     write_file(home / ".claude/skills/git-release/scripts/bump.sh", "#!/bin/sh\necho bump\n");
 
-    // Exact duplicate in ZCode
-    write_file(home / ".zcode/skills/git-release/SKILL.md", git_release_md);
-    write_file(home / ".zcode/skills/git-release/scripts/bump.sh", "#!/bin/sh\necho bump\n");
+    // Exact duplicate in the second Claude account
+    write_file(home / ".claude-second/skills/git-release/SKILL.md", git_release_md);
+    write_file(home / ".claude-second/skills/git-release/scripts/bump.sh", "#!/bin/sh\necho bump\n");
 
     // Second Claude account with a skill missing frontmatter (Antigravity incompatible)
     const std::string no_fm_body =
@@ -115,15 +115,15 @@ void test_discovery_duplicates_drift_and_safety() {
     // Third Claude account with settings.json ONLY (no skills/ dir yet -> unconfigured sibling)
     write_file(home / ".claude-work/settings.json", "{}\n");
 
-    // Codex + Codex sibling
+    // Codex + Codex sibling: Codex reads ~/.agents/skills itself, so neither is offered as a target
     write_file(home / ".codex/skills/codex-only/SKILL.md",
                "---\nname: codex-only\ndescription: Codex specialized helper.\n---\nBody.\n");
     write_file(home / ".codex-alt/config.toml", "model = \"o3\"\n");
 
-    // Drifted skill: playwright-e2e differs between Claude and ZCode
+    // Drifted skill: playwright-e2e differs between two Claude accounts
     write_file(home / ".claude/skills/playwright-e2e/SKILL.md",
                "---\nname: playwright-e2e\ndescription: Run Playwright E2E tests.\n---\nRun `npx playwright test --headed`.\n");
-    write_file(home / ".zcode/skills/playwright-e2e/SKILL.md",
+    write_file(home / ".claude-second/skills/playwright-e2e/SKILL.md",
                "---\nname: playwright-e2e\ndescription: Old Playwright E2E runner.\n---\nRun `npx playwright test`.\n");
 
     // Gemini / Antigravity + read-only plugin shadow
@@ -179,26 +179,24 @@ void test_discovery_duplicates_drift_and_safety() {
     CHECK(claude_second != nullptr);
     CHECK(claude_second->env_hint.has_value());
     CHECK(claude_second->env_hint->find("CLAUDE_CONFIG_DIR=") == 0);
-    CHECK(find_tgt("codex") != nullptr);
     CHECK(find_tgt("antigravity") != nullptr);
-    CHECK(find_tgt("opencode") != nullptr);
-    CHECK(find_tgt("zcode") != nullptr);
-    CHECK(find_tgt("cursor") != nullptr);
-    CHECK(find_tgt("windsurf") != nullptr);
+    // Agents that read ~/.agents/skills themselves are never offered as targets or siblings
+    for (const char* id : {"codex", "opencode", "zcode", "cursor", "windsurf"}) {
+        CHECK(find_tgt(id) == nullptr);
+    }
+    for (const auto& sib : snap.unconfigured_siblings) {
+        CHECK(!adapter_reads_canonical_store(sib.adapter));
+    }
 
-    // Verify unconfigured siblings (claude-work & codex-alt)
+    // Verify unconfigured siblings (claude-work only; codex-alt is never offered)
     bool found_claude_work = false;
     bool found_codex_alt = false;
     for (const auto& sib : snap.unconfigured_siblings) {
         if (sib.id == "claude-work") found_claude_work = true;
-        if (sib.id == "codex-alt") {
-            found_codex_alt = true;
-            CHECK(sib.env_hint.has_value());
-            CHECK(sib.env_hint->find("CODEX_HOME=") == 0);
-        }
+        if (sib.id == "codex-alt") found_codex_alt = true;
     }
     CHECK(found_claude_work);
-    CHECK(found_codex_alt);
+    CHECK(!found_codex_alt);
 
     // Verify skills discovered (including opencode.jsonc custom skill, plugin shadow, repo-local)
     // and pruned dirs excluded
@@ -210,7 +208,12 @@ void test_discovery_duplicates_drift_and_safety() {
     };
     CHECK(find_skill("git-release") != nullptr);
     CHECK(find_skill("legacy-helper") != nullptr);
-    CHECK(find_skill("codex-only") != nullptr);
+    // Skills in skipped agent folders are still scanned, but get no matrix column
+    const auto* codex_only = find_skill("codex-only");
+    CHECK(codex_only != nullptr);
+    CHECK(codex_only->occurrences.size() == 1);
+    CHECK(codex_only->occurrences[0].owner_reads_canonical_store);
+    CHECK(!codex_only->target_states.contains("codex"));
     CHECK(find_skill("playwright-e2e") != nullptr);
     CHECK(find_skill("plugin-tool") != nullptr);
     CHECK(find_skill("plugin-tool")->has_plugin_shadow);
@@ -336,14 +339,14 @@ void test_consolidate_quarantine_undo_and_drift() {
         "---\nname: alpha-skill\ndescription: Alpha skill content.\n---\n# Alpha\nLine 1\nLine 2\n";
     write_file(home / ".claude/skills/alpha-skill/SKILL.md", skill_a);
     write_file(home / ".claude/skills/alpha-skill/references/guide.txt", "Reference data 12345\n");
-    write_file(home / ".zcode/skills/alpha-skill/SKILL.md", skill_a);
-    write_file(home / ".zcode/skills/alpha-skill/references/guide.txt", "Reference data 12345\n");
+    write_file(home / ".claude-second/skills/alpha-skill/SKILL.md", skill_a);
+    write_file(home / ".claude-second/skills/alpha-skill/references/guide.txt", "Reference data 12345\n");
 
     // Drifted skill
     write_file(home / ".claude/skills/beta-drift/SKILL.md",
                "---\nname: beta-drift\ndescription: Claude version.\n---\nVersion A\n");
-    write_file(home / ".zcode/skills/beta-drift/SKILL.md",
-               "---\nname: beta-drift\ndescription: ZCode version.\n---\nVersion B\n");
+    write_file(home / ".claude-second/skills/beta-drift/SKILL.md",
+               "---\nname: beta-drift\ndescription: Second account version.\n---\nVersion B\n");
 
     // Repo-local skill (must stay project-local by default)
     fs::create_directories(home / "dev/proj/.git");
@@ -351,9 +354,9 @@ void test_consolidate_quarantine_undo_and_drift() {
                "---\nname: repo-only\ndescription: Repo local.\n---\nLocal.\n");
 
     auto hash_claude_before = singlet::util::hash_skill_tree(home / ".claude/skills/alpha-skill").hex_hash;
-    auto hash_zcode_before = singlet::util::hash_skill_tree(home / ".zcode/skills/alpha-skill").hex_hash;
+    auto hash_second_before = singlet::util::hash_skill_tree(home / ".claude-second/skills/alpha-skill").hex_hash;
     CHECK(!hash_claude_before.empty());
-    CHECK(hash_claude_before == hash_zcode_before);
+    CHECK(hash_claude_before == hash_second_before);
 
     Engine engine(EngineConfig{.home_dir = home});
 
@@ -364,7 +367,7 @@ void test_consolidate_quarantine_undo_and_drift() {
     CHECK(dry.plan.skills_promoted == 1);
     CHECK(dry.plan.copies_quarantined == 1);
     CHECK(is_real_dir_path(home / ".claude/skills/alpha-skill"));
-    CHECK(is_real_dir_path(home / ".zcode/skills/alpha-skill"));
+    CHECK(is_real_dir_path(home / ".claude-second/skills/alpha-skill"));
     CHECK(!fs::exists(home / ".agents/skills/alpha-skill"));
 
     // Apply consolidate
@@ -374,12 +377,12 @@ void test_consolidate_quarantine_undo_and_drift() {
     CHECK(fs::exists(applied.quarantine_dir / "manifest.json"));
     CHECK(is_real_dir_path(home / ".agents/skills/alpha-skill"));
     CHECK(is_symlink_path(home / ".claude/skills/alpha-skill"));
-    CHECK(is_symlink_path(home / ".zcode/skills/alpha-skill"));
+    CHECK(is_symlink_path(home / ".claude-second/skills/alpha-skill"));
     // Repo-local stayed physical in repo
     CHECK(is_real_dir_path(home / "dev/proj/.claude/skills/repo-only"));
     // Drifted skill was NOT silently overwritten
     CHECK(is_real_dir_path(home / ".claude/skills/beta-drift"));
-    CHECK(is_real_dir_path(home / ".zcode/skills/beta-drift"));
+    CHECK(is_real_dir_path(home / ".claude-second/skills/beta-drift"));
 
     auto snap_mid = engine.get_catalog();
     CHECK(snap_mid.can_undo);
@@ -390,36 +393,36 @@ void test_consolidate_quarantine_undo_and_drift() {
     auto undo_res = engine.undo_last_quarantine();
     CHECK(undo_res.ok);
     CHECK(is_real_dir_path(home / ".claude/skills/alpha-skill"));
-    CHECK(is_real_dir_path(home / ".zcode/skills/alpha-skill"));
+    CHECK(is_real_dir_path(home / ".claude-second/skills/alpha-skill"));
     CHECK(!fs::exists(home / ".agents/skills/alpha-skill"));
     CHECK(singlet::util::hash_skill_tree(home / ".claude/skills/alpha-skill").hex_hash == hash_claude_before);
-    CHECK(singlet::util::hash_skill_tree(home / ".zcode/skills/alpha-skill").hex_hash == hash_zcode_before);
+    CHECK(singlet::util::hash_skill_tree(home / ".claude-second/skills/alpha-skill").hex_hash == hash_second_before);
     CHECK(!engine.get_catalog().can_undo);
 
     // Resolve drift rejects a keep-both slug that would escape the canonical store
     for (const std::string bad_slug : {"../../.ssh", "/tmp/escape", "..", "nested/slug"}) {
         auto bad_res = engine.resolve_drift(
-            "beta-drift", (home / ".zcode/skills/beta-drift").string(), bad_slug);
+            "beta-drift", (home / ".claude-second/skills/beta-drift").string(), bad_slug);
         CHECK(!bad_res.ok);
-        CHECK(is_real_dir_path(home / ".zcode/skills/beta-drift"));
+        CHECK(is_real_dir_path(home / ".claude-second/skills/beta-drift"));
     }
     CHECK(!fs::exists(home / ".ssh"));
 
-    // Resolve drift (keep both -> rename ZCode copy to beta-drift-zcode, then undo)
+    // Resolve drift (keep both -> rename the second copy to beta-drift-second, then undo)
     auto kb_res = engine.resolve_drift(
-        "beta-drift", (home / ".zcode/skills/beta-drift").string(), "beta-drift-zcode");
+        "beta-drift", (home / ".claude-second/skills/beta-drift").string(), "beta-drift-second");
     CHECK(kb_res.ok);
-    CHECK(is_real_dir_path(home / ".agents/skills/beta-drift-zcode"));
-    CHECK(is_symlink_path(home / ".zcode/skills/beta-drift-zcode"));
+    CHECK(is_real_dir_path(home / ".agents/skills/beta-drift-second"));
+    CHECK(is_symlink_path(home / ".claude-second/skills/beta-drift-second"));
     CHECK(engine.undo_last_quarantine().ok);
-    CHECK(is_real_dir_path(home / ".zcode/skills/beta-drift"));
+    CHECK(is_real_dir_path(home / ".claude-second/skills/beta-drift"));
 
     // Resolve drift (make Claude copy canonical)
     auto can_res = engine.resolve_drift("beta-drift", (home / ".claude/skills/beta-drift").string());
     CHECK(can_res.ok);
     CHECK(is_real_dir_path(home / ".agents/skills/beta-drift"));
     CHECK(is_symlink_path(home / ".claude/skills/beta-drift"));
-    CHECK(is_symlink_path(home / ".zcode/skills/beta-drift"));
+    CHECK(is_symlink_path(home / ".claude-second/skills/beta-drift"));
     CHECK(read_file(home / ".agents/skills/beta-drift/SKILL.md").find("Version A") != std::string::npos);
     CHECK(engine.get_catalog().drifted_groups.empty());
 
@@ -431,6 +434,40 @@ void test_consolidate_quarantine_undo_and_drift() {
         "beta-drift", "---\nname: beta-drift\ndescription: Updated.\n---\nVersion A2\n");
     CHECK(save_res.ok);
     CHECK(read_file(home / ".agents/skills/beta-drift/SKILL.md").find("Version A2") != std::string::npos);
+}
+
+void test_consolidate_store_reader_copies_without_links() {
+    TempSandbox sb;
+    const fs::path home = sb.root;
+
+    const std::string shared_md = "---\nname: shared\ndescription: Shared skill.\n---\nShared.\n";
+    write_file(home / ".claude/skills/shared/SKILL.md", shared_md);
+    write_file(home / ".codex/skills/shared/SKILL.md", shared_md);
+    write_file(home / ".codex/skills/codex-only/SKILL.md",
+               "---\nname: codex-only\ndescription: Only in Codex.\n---\nCodex.\n");
+    write_file(home / ".codex/config.toml", "model = \"o3\"\n");
+
+    Engine engine(EngineConfig{.home_dir = home});
+    auto preview = engine.consolidate(true, {});
+    CHECK(preview.ok);
+    CHECK(preview.plan.skills_promoted == 2);
+    CHECK(preview.plan.copies_quarantined == 1);
+    CHECK(preview.plan.symlinks_created == 1);  // only the Claude copy gets a link
+
+    auto applied = engine.consolidate(false, {});
+    CHECK(applied.ok);
+    CHECK(is_real_dir_path(home / ".agents/skills/shared"));
+    CHECK(is_real_dir_path(home / ".agents/skills/codex-only"));
+    CHECK(is_symlink_path(home / ".claude/skills/shared"));
+    // Codex reads ~/.agents/skills itself, so nothing is linked back into its folder
+    CHECK(!fs::exists(home / ".codex/skills/shared") && !is_symlink_path(home / ".codex/skills/shared"));
+    CHECK(!fs::exists(home / ".codex/skills/codex-only") && !is_symlink_path(home / ".codex/skills/codex-only"));
+
+    CHECK(engine.undo_last_quarantine().ok);
+    CHECK(is_real_dir_path(home / ".codex/skills/shared"));
+    CHECK(is_real_dir_path(home / ".codex/skills/codex-only"));
+    CHECK(is_real_dir_path(home / ".claude/skills/shared"));
+    CHECK(read_file(home / ".codex/skills/shared/SKILL.md") == shared_md);
 }
 
 void test_git_worktree_hydration() {
@@ -817,6 +854,7 @@ void test_install_and_update_from_source() {
 int main() {
     test_discovery_duplicates_drift_and_safety();
     test_consolidate_quarantine_undo_and_drift();
+    test_consolidate_store_reader_copies_without_links();
     test_git_worktree_hydration();
     test_scanner_skips_linked_worktrees();
     test_multifile_inspector_and_security();

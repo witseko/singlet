@@ -13,6 +13,7 @@ struct ScanOptions {
     std::filesystem::path home_dir{};
     std::filesystem::path canonical_root{};
     std::vector<TargetInstance> targets{};
+    std::vector<TargetInstance> store_reader_targets{};
     std::vector<std::filesystem::path> plugin_skill_roots{};
     std::vector<std::filesystem::path> extra_skill_roots{};
     std::vector<std::filesystem::path> repo_scan_roots{};

@@ -204,6 +204,26 @@ bool adapter_requires_strict_frontmatter(AdapterKind kind) {
     return kind == AdapterKind::Antigravity || kind == AdapterKind::CustomStrict;
 }
 
+bool adapter_reads_canonical_store(AdapterKind kind) {
+    // Each agent documents ~/.agents/skills as a user skill folder (checked 2026-11):
+    // https://developers.openai.com/codex/skills, https://opencode.ai/docs/skills,
+    // https://cursor.com/docs/skills, https://docs.devin.ai/cli/extensibility/skills/overview;
+    // ZCode 4.0 reads it in its skill service (getUserAgentsSkillRoot).
+    // Claude Code and Antigravity read only their own user folders.
+    switch (kind) {
+        case AdapterKind::Codex:
+        case AdapterKind::OpenCode:
+        case AdapterKind::Cursor:
+        case AdapterKind::Windsurf:
+        case AdapterKind::ZCode: return true;
+        case AdapterKind::ClaudeCode:
+        case AdapterKind::Antigravity:
+        case AdapterKind::CustomLenient:
+        case AdapterKind::CustomStrict: return false;
+    }
+    return false;
+}
+
 std::string_view adapter_default_group(AdapterKind kind) {
     switch (kind) {
         case AdapterKind::Antigravity: return "Google";
@@ -325,7 +345,12 @@ DiscoveredTargets discover_targets(const fs::path& home_dir) {
     std::set<std::string> seen_ids;
 
     auto add_target_unique = [&](TargetInstance t) {
-        if (seen_ids.insert(t.id).second) {
+        if (!seen_ids.insert(t.id).second) {
+            return;
+        }
+        if (adapter_reads_canonical_store(t.adapter)) {
+            out.store_reader_targets.push_back(std::move(t));
+        } else {
             out.targets.push_back(std::move(t));
         }
     };

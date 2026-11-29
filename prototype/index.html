@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>loadout Prototype</title>
+<title>singlet Prototype</title>
 <style>
 /* Design tokens: dark-first precision instrument, light tokens below. */
 :root {
@@ -653,7 +653,7 @@ function applyProfile(name) {
     if (label) {
       state.profiles[label] = { snapshot: clone(state.data.wiring) };
       state.profile = label;
-      toast(`Saved profile “${label}”`, { mono: "~/.agents/loadout/profiles.json" });
+      toast(`Saved profile “${label}”`, { mono: "~/.agents/singlet/profiles.json" });
     }
     render(); return;
   }
@@ -717,16 +717,16 @@ const ARTBOARDS = [
   { n: 4, title: "Add Target / Account", desc: "Sibling profiles + custom skill paths", go: () => { state.view = "board"; openOverlay({ type: "add" }); } },
   { n: 5, title: "Inspector & Frontmatter Fix", desc: "rust-perf-audit dropped by Antigravity", go: () => { state.view = "board"; openOverlay({ type: "inspect", slug: "rust-perf-audit" }); } },
   { n: 6, title: "T3 Code Plugin View", desc: "Embedded drawer + $ composer picker", go: () => { state.view = "host"; state.overlay = null; } },
-  { n: 7, title: "Terminal UI · loadout tui", desc: "Same matrix over SSH, 80×24 / 120×36", go: () => { state.view = "tui"; state.overlay = null; } },
+  { n: 7, title: "Terminal UI · singlet tui", desc: "Same matrix over SSH, 80×24 / 120×36", go: () => { state.view = "tui"; state.overlay = null; } },
 ];
 
 const HEAD_INFO = {
-  1: { p: "Run `loadout ui` on a messy laptop. Nothing moves until you approve the dry run.", links: [[2, "Skip to switchboard →"]] },
+  1: { p: "Run `singlet ui` on a messy laptop. Nothing moves until you approve the dry run.", links: [[2, "Skip to switchboard →"]] },
   2: { p: "Click jacks to wire/unwire. Amber/rose jacks open the resolver, inspector, or repair.", links: [[3, "Drift ⇄"], [4, "+ Target"], [5, "Inspector"]] },
   3: { p: "Byte-identical copies consolidate silently; edited forks need an explicit choice.", links: [[2, "← Switchboard"]] },
   4: { p: "Adapter kind (validation rules) is separate from target instance (a path).", links: [[2, "← Switchboard"]] },
   5: { p: "Live readlink map, file viewer, and the strict-frontmatter auto-fix.", links: [[2, "← Switchboard"]] },
-  6: { p: "<loadout-switchboard mode=\"embedded\"> inside the host IDE, sharing the same state.", links: [[2, "Standalone ↗"], [7, "TUI →"]] },
+  6: { p: "<singlet-switchboard mode=\"embedded\"> inside the host IDE, sharing the same state.", links: [[2, "Standalone ↗"], [7, "TUI →"]] },
   7: { p: "Focus the terminal and drive it with j/k/h/l, Space, d, u. Shares state with the web UI.", links: [[2, "← Web UI"]] },
 };
 
@@ -872,7 +872,7 @@ function wizPlan() {
   const active = plan.filter(p => p.on);
   const count = k => active.filter(p => p.op === k).length;
   return `
-    <div class="card safety"><span>dry run: nothing has changed yet</span><span>superseded copies go to ~/.agents/quarantine/, never rm -rf</span><span>loadout undo restores everything</span><span>repo skills default to project-local</span></div>
+    <div class="card safety"><span>dry run: nothing has changed yet</span><span>superseded copies go to ~/.agents/quarantine/, never rm -rf</span><span>singlet undo restores everything</span><span>repo skills default to project-local</span></div>
     <div style="height:12px"></div>
     <div class="card" style="overflow:auto">
       <table class="plan-table">
@@ -906,7 +906,7 @@ function wizApply() {
   return `<div class="log" aria-live="polite">${w.log.map(l => `<div>${l}</div>`).join("")}${w.applied ? "" : `<div class="faint">▌</div>`}</div>
     ${w.applied ? `<div class="card" style="padding:14px;margin-top:14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
       <div style="flex:1"><div style="font-weight:600">Consolidated in 42 ms. Your laptop has one source of truth.</div>
-      <div class="mono faint">receipt ~/.agents/quarantine/2026-11-27T09-14-02/receipt.json · run <span class="dim">loadout undo</span> to roll back</div></div>
+      <div class="mono faint">receipt ~/.agents/quarantine/2026-11-27T09-14-02/receipt.json · run <span class="dim">singlet undo</span> to roll back</div></div>
       <button class="btn" data-action="undo">Undo consolidation</button>
       <button class="btn primary" data-action="go" data-n="2">Open Switchboard →</button></div>` : ""}`;
 }
@@ -1160,7 +1160,7 @@ function renderDupeResolver(s) {
       <div class="linkmap">${copies.map(([p, l]) => `<div><span class="am">▣</span><span>${esc(p)}</span><span class="faint">${esc(l)}</span></div>`).join("")}</div>
       ${renderOps(s.slug, "consolidate")}
     </div>
-    <div class="ov-foot"><span class="hint">Reversible with loadout undo.</span><div class="spacer"></div><button class="btn" data-action="close">Cancel</button><button class="btn primary" data-action="resolve" data-slug="${s.slug}">Consolidate & wire all</button></div>
+    <div class="ov-foot"><span class="hint">Reversible with singlet undo.</span><div class="spacer"></div><button class="btn" data-action="close">Cancel</button><button class="btn primary" data-action="resolve" data-slug="${s.slug}">Consolidate & wire all</button></div>
   </div>`;
 }
 
@@ -1208,7 +1208,7 @@ function renderAddTarget() {
   const cmds = a.path ? [
     parentMissing ? `mkdir -p ${a.path}` : null,
     a.initial === "clone" ? `ln -s ~/.agents/skills/<slug> ${a.path}/  × ${nOn}` : a.initial === "profile" ? `ln -s ~/.agents/skills/<slug> ${a.path}/  (Default profile)` : `# start empty: no symlinks`,
-    `loadout target add --name "${a.name || "…"}" --adapter "${a.adapter}"${a.env ? ` --env ${a.env}` : ""}`,
+    `singlet target add --name "${a.name || "…"}" --adapter "${a.adapter}"${a.env ? ` --env ${a.env}` : ""}`,
   ].filter(Boolean) : ["# fill in a skills path to preview filesystem changes"];
 
   return `<div class="modal" role="dialog" aria-label="Add target or account">
@@ -1424,7 +1424,7 @@ function renderHost() {
 
   const drawer = h.drawer ? `<aside class="h-drawer" aria-label="Skills drawer">
       <header>
-        <div style="display:flex;align-items:center;gap:8px"><b>Skills</b><span class="tagname">&lt;loadout-switchboard mode="embedded"&gt;</span><button class="btn sm ghost" style="margin-left:auto" data-action="host-drawer" aria-label="Close drawer">✕</button></div>
+        <div style="display:flex;align-items:center;gap:8px"><b>Skills</b><span class="tagname">&lt;singlet-switchboard mode="embedded"&gt;</span><button class="btn sm ghost" style="margin-left:auto" data-action="host-drawer" aria-label="Close drawer">✕</button></div>
         <div class="seg"><button data-action="host-scope" data-v="global" aria-pressed="${h.scope === "global"}">Global targets</button><button data-action="host-scope" data-v="worktree" aria-pressed="${h.scope === "worktree"}">Current Git worktree</button></div>
       </header>
       ${h.scope === "global" ? renderMini(th.tid) : renderWorktree(th)}
@@ -1434,7 +1434,7 @@ function renderHost() {
   return `<div class="host ${h.drawer ? "" : "nodrawer"}">
     <nav class="h-threads" aria-label="Threads"><h3>Threads</h3>
       ${THREADS.map((x, i) => `<button class="thread" data-action="host-thread" data-i="${i}" aria-current="${i === h.thread}"><b>${esc(x.title)}</b><span>${esc(targetById(x.tid).name)} · ${esc(x.repo)}</span></button>`).join("")}
-      <div class="spacer"></div><div class="hint" style="padding:8px">Host IDE chrome is a neutral mock. Only the loadout parts are spec.</div>
+      <div class="spacer"></div><div class="hint" style="padding:8px">Host IDE chrome is a neutral mock. Only the singlet parts are spec.</div>
     </nav>
     <section class="h-main">
       <div class="h-bar"><b>${esc(th.title)}</b><span class="badge">${esc(t.name)}</span><span class="mono faint">${esc(th.env)}</span><span class="spacer"></span>
@@ -1503,7 +1503,7 @@ function renderTui() {
   const lines = [];
   const line = (html, plainLen) => lines.push(html + " ".repeat(Math.max(0, W - plainLen)));
 
-  const title = ` loadout tui · ~/.agents/skills · ${skills.length} skills · ${ts.length} targets · profile ${state.profile}`;
+  const title = ` singlet tui · ~/.agents/skills · ${skills.length} skills · ${ts.length} targets · profile ${state.profile}`;
   const right = `scan 19ms `;
   lines.push(`<span class="t-inv">${esc(pad(title, W - right.length))}${right}</span>`);
   const att = skills.filter(needsAttention).length;
@@ -1560,8 +1560,8 @@ function renderTui() {
   return `<div class="term-stage">
     <div class="term-ctl"><div class="seg"><button data-action="tui-size" data-v="80" aria-pressed="${tu.size === "80"}">80×24</button><button data-action="tui-size" data-v="120" aria-pressed="${tu.size === "120"}">120×36</button></div>
       <span class="hint">Click the terminal, then use <kbd>j</kbd><kbd>k</kbd><kbd>h</kbd><kbd>l</kbd> <kbd>Space</kbd> <kbd>d</kbd> <kbd>f</kbd> <kbd>u</kbd>. Changes show up in the web switchboard too.</span></div>
-    <div class="term"><div class="tbar"><i></i><i></i><i></i><span>dev@buildbox: ~ — loadout tui — ${W}×${H}</span></div>
-      <pre id="tui" tabindex="0" aria-label="loadout terminal UI">${lines.join("\n")}</pre></div>
+    <div class="term"><div class="tbar"><i></i><i></i><i></i><span>dev@buildbox: ~ — singlet tui — ${W}×${H}</span></div>
+      <pre id="tui" tabindex="0" aria-label="singlet terminal UI">${lines.join("\n")}</pre></div>
   </div>`;
 }
 
@@ -1604,7 +1604,7 @@ document.addEventListener("click", e => {
     case "theme": {
       const root = document.documentElement;
       root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
-      try { localStorage.setItem("loadout-theme", root.dataset.theme); } catch (_) { /* storage unavailable */ }
+      try { localStorage.setItem("singlet-theme", root.dataset.theme); } catch (_) { /* storage unavailable */ }
       break;
     }
     case "help": state.help = !state.help; render(); break;
@@ -1736,7 +1736,7 @@ document.addEventListener("keydown", e => {
   }
 });
 
-try { const saved = localStorage.getItem("loadout-theme"); if (saved) document.documentElement.dataset.theme = saved; } catch (_) { /* storage unavailable */ }
+try { const saved = localStorage.getItem("singlet-theme"); if (saved) document.documentElement.dataset.theme = saved; } catch (_) { /* storage unavailable */ }
 window.addEventListener("resize", () => {
   const topbar = document.querySelector(".topbar");
   if (topbar) document.getElementById("artboard").style.setProperty("--topbar-h", `${topbar.offsetHeight}px`);

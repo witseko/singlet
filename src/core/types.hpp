@@ -48,6 +48,8 @@ enum class EntryKind {
 [[nodiscard]] std::optional<AdapterKind> adapter_from_string(std::string_view str);
 /// Returns true if the adapter drops skills without strict Antigravity YAML frontmatter.
 [[nodiscard]] bool adapter_requires_strict_frontmatter(AdapterKind kind);
+/// Returns true if the agent reads ~/.agents/skills itself, so linking skills into its folder only duplicates them.
+[[nodiscard]] bool adapter_reads_canonical_store(AdapterKind kind);
 /// Returns the default UI vendor group label for an adapter kind.
 [[nodiscard]] std::string_view adapter_default_group(AdapterKind kind);
 
@@ -88,6 +90,8 @@ struct SkillOccurrence {
     int64_t mtime_epoch = 0;
     singlet::util::FrontmatterInfo frontmatter;
     std::string symlink_target;
+    /// True when the copy sits in the folder of an agent that also reads ~/.agents/skills.
+    bool owner_reads_canonical_store = false;
 };
 
 /// Per-target wiring state for a single skill in the switchboard matrix.
