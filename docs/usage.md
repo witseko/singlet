@@ -81,6 +81,8 @@ In `singlet ui`, click **+ Install** to do the same: paste a URL, optionally pic
 
 These agents read `~/.agents/skills` themselves, so every skill in the store is already on for them. `singlet` does not offer their folders as targets, because a link there only makes a duplicate. You can still add one with `singlet target add`.
 
+`singlet` still scans these folders for skills you put there before. `dedup` moves those copies into `~/.agents/skills` and does not link them back, so each agent sees each skill once.
+
 | Agent | `--kind` |
 | :--- | :--- |
 | Codex | `codex` |

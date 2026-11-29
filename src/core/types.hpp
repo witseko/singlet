@@ -90,6 +90,8 @@ struct SkillOccurrence {
     int64_t mtime_epoch = 0;
     singlet::util::FrontmatterInfo frontmatter;
     std::string symlink_target;
+    /// True when the copy sits in the folder of an agent that also reads ~/.agents/skills.
+    bool owner_reads_canonical_store = false;
 };
 
 /// Per-target wiring state for a single skill in the switchboard matrix.

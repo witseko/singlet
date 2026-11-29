@@ -208,7 +208,12 @@ void test_discovery_duplicates_drift_and_safety() {
     };
     CHECK(find_skill("git-release") != nullptr);
     CHECK(find_skill("legacy-helper") != nullptr);
-    CHECK(find_skill("codex-only") == nullptr);
+    // Skills in skipped agent folders are still scanned, but get no matrix column
+    const auto* codex_only = find_skill("codex-only");
+    CHECK(codex_only != nullptr);
+    CHECK(codex_only->occurrences.size() == 1);
+    CHECK(codex_only->occurrences[0].owner_reads_canonical_store);
+    CHECK(!codex_only->target_states.contains("codex"));
     CHECK(find_skill("playwright-e2e") != nullptr);
     CHECK(find_skill("plugin-tool") != nullptr);
     CHECK(find_skill("plugin-tool")->has_plugin_shadow);
@@ -429,6 +434,40 @@ void test_consolidate_quarantine_undo_and_drift() {
         "beta-drift", "---\nname: beta-drift\ndescription: Updated.\n---\nVersion A2\n");
     CHECK(save_res.ok);
     CHECK(read_file(home / ".agents/skills/beta-drift/SKILL.md").find("Version A2") != std::string::npos);
+}
+
+void test_consolidate_store_reader_copies_without_links() {
+    TempSandbox sb;
+    const fs::path home = sb.root;
+
+    const std::string shared_md = "---\nname: shared\ndescription: Shared skill.\n---\nShared.\n";
+    write_file(home / ".claude/skills/shared/SKILL.md", shared_md);
+    write_file(home / ".codex/skills/shared/SKILL.md", shared_md);
+    write_file(home / ".codex/skills/codex-only/SKILL.md",
+               "---\nname: codex-only\ndescription: Only in Codex.\n---\nCodex.\n");
+    write_file(home / ".codex/config.toml", "model = \"o3\"\n");
+
+    Engine engine(EngineConfig{.home_dir = home});
+    auto preview = engine.consolidate(true, {});
+    CHECK(preview.ok);
+    CHECK(preview.plan.skills_promoted == 2);
+    CHECK(preview.plan.copies_quarantined == 1);
+    CHECK(preview.plan.symlinks_created == 1);  // only the Claude copy gets a link
+
+    auto applied = engine.consolidate(false, {});
+    CHECK(applied.ok);
+    CHECK(is_real_dir_path(home / ".agents/skills/shared"));
+    CHECK(is_real_dir_path(home / ".agents/skills/codex-only"));
+    CHECK(is_symlink_path(home / ".claude/skills/shared"));
+    // Codex reads ~/.agents/skills itself, so nothing is linked back into its folder
+    CHECK(!fs::exists(home / ".codex/skills/shared") && !is_symlink_path(home / ".codex/skills/shared"));
+    CHECK(!fs::exists(home / ".codex/skills/codex-only") && !is_symlink_path(home / ".codex/skills/codex-only"));
+
+    CHECK(engine.undo_last_quarantine().ok);
+    CHECK(is_real_dir_path(home / ".codex/skills/shared"));
+    CHECK(is_real_dir_path(home / ".codex/skills/codex-only"));
+    CHECK(is_real_dir_path(home / ".claude/skills/shared"));
+    CHECK(read_file(home / ".codex/skills/shared/SKILL.md") == shared_md);
 }
 
 void test_git_worktree_hydration() {
@@ -815,6 +854,7 @@ void test_install_and_update_from_source() {
 int main() {
     test_discovery_duplicates_drift_and_safety();
     test_consolidate_quarantine_undo_and_drift();
+    test_consolidate_store_reader_copies_without_links();
     test_git_worktree_hydration();
     test_scanner_skips_linked_worktrees();
     test_multifile_inspector_and_security();

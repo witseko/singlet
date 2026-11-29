@@ -7,6 +7,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ### Changed
 
 - Scan no longer offers Codex, OpenCode, Cursor, Windsurf, or ZCode folders as targets. These agents read `~/.agents/skills` themselves, so links in their own folders only made duplicate skills. Targets you added by hand still work.
+- Skills already in those agents' folders still show up in the scan. `dedup` moves them into `~/.agents/skills` without a link back, and `singlet undo` restores them.
 
 ## [0.2.0] - 2026-11-29
 

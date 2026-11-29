@@ -345,10 +345,12 @@ DiscoveredTargets discover_targets(const fs::path& home_dir) {
     std::set<std::string> seen_ids;
 
     auto add_target_unique = [&](TargetInstance t) {
-        if (adapter_reads_canonical_store(t.adapter)) {
+        if (!seen_ids.insert(t.id).second) {
             return;
         }
-        if (seen_ids.insert(t.id).second) {
+        if (adapter_reads_canonical_store(t.adapter)) {
+            out.store_reader_targets.push_back(std::move(t));
+        } else {
             out.targets.push_back(std::move(t));
         }
     };

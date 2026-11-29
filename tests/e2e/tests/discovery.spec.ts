@@ -33,7 +33,7 @@ function seedDiscoveryLayout(sandbox: Sandbox): void {
     `{\n  // line comment\n  /* block\n     comment */\n  "skills": { "paths": ["${extraPath}"] },\n  "skillPaths": ["${extraPath}"]\n}\n`,
   );
 
-  // Codex and ZCode read ~/.agents/skills themselves, so singlet never offers them as targets.
+  // Codex and ZCode read ~/.agents/skills themselves: their skills are scanned, but they are never offered as targets.
   sandbox.writeSkill('.codex/skills', 'codex-skill', 'Codex native skill');
   sandbox.copyDir('.claude/skills/playwright-e2e', '.zcode/skills/playwright-e2e');
 
@@ -62,11 +62,10 @@ test('scan discovers skills, accounts, duplicates, drift, broken links, and fron
   }
 
   const slugs = catalog.skills.map((skill) => skill.slug);
-  for (const slug of ['playwright-e2e', 'code-review', 'drifted-skill', 'gemini-helper', 'oc-jsonc-skill', 'deploy']) {
+  for (const slug of ['playwright-e2e', 'code-review', 'drifted-skill', 'gemini-helper', 'opencode-skill', 'oc-jsonc-skill', 'codex-skill', 'deploy']) {
     expect(slugs).toContain(slug);
   }
   expect(JSON.stringify(catalog)).toContain('plugin-only');
-  expect(slugs).not.toContain('codex-skill');
 
   expect(JSON.stringify(catalog.duplicateGroups ?? [])).toContain('playwright-e2e');
   expect(JSON.stringify(catalog.driftedGroups ?? [])).toContain('drifted-skill');
